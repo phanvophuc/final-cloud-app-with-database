@@ -134,3 +134,108 @@ def enroll(request, course_id):
 
 
 
+
+
+from .models import Question, Choice, Submission
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
+
+
+def extract_answers(request):
+    return [
+        int(value)
+        for value in request.POST.getlist("choice")
+        if value.isdigit()
+    ]
+
+
+@login_required(login_url="onlinecourse:login")
+@require_POST
+def submit(request, course_id):
+    course = get_object_or_404(Course, pk=course_id)
+
+    enrollment = get_object_or_404(
+        Enrollment,
+        user=request.user,
+        course=course
+    )
+
+    selected_ids = extract_answers(request)
+
+    submission = Submission.objects.create(
+        enrollment=enrollment
+    )
+
+    choices = Choice.objects.filter(
+        id__in=selected_ids,
+        question__course=course
+    )
+
+    submission.choices.set(choices)
+
+    return redirect(
+        "onlinecourse:show_exam_result",
+        course_id=course.id,
+        submission_id=submission.id
+    )
+
+
+@login_required(login_url="onlinecourse:login")
+def show_exam_result(request, course_id, submission_id):
+    course = get_object_or_404(Course, pk=course_id)
+
+    submission = get_object_or_404(
+        Submission,
+        pk=submission_id,
+        enrollment__user=request.user,
+        enrollment__course=course
+    )
+
+    selected_ids = list(
+        submission.choices.values_list("id", flat=True)
+    )
+
+    total_score = 0
+    earned_score = 0
+    results = []
+
+    for question in course.question_set.all():
+        total_score += question.grade
+
+        question_selected_ids = list(
+            submission.choices.filter(
+                question=question
+            ).values_list("id", flat=True)
+        )
+
+        correct = question.is_get_score(
+            question_selected_ids
+        )
+
+        if correct:
+            earned_score += question.grade
+
+        results.append({
+            "question": question,
+            "correct": correct
+        })
+
+    grade = (
+        earned_score / total_score * 100
+        if total_score else 0
+    )
+
+    context = {
+        "course": course,
+        "grade": grade,
+        "selected_ids": selected_ids,
+        "earned_score": earned_score,
+        "total_score": total_score,
+        "results": results
+    }
+
+    return render(
+        request,
+        "onlinecourse/exam_result_bootstrap.html",
+        context
+    )

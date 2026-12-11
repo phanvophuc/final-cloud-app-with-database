@@ -125,3 +125,11 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'static')
 MEDIA_ROOT = os.path.join(STATIC_ROOT, 'media')
 MEDIA_URL = '/media/'
 
+
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
+
+
+# IBM Skills Network trusted origin
+CSRF_TRUSTED_ORIGINS = globals().get("CSRF_TRUSTED_ORIGINS", []) + [
+    "https://phanvophuc-8000.theianext-0-labs-prod-misc-tools-us-east-0.proxy.cognitiveclass.ai",
+]
